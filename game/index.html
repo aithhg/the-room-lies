@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THE ROOM LIES — Spot the Difference</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Georgia,serif;background:#171321;color:#f5ead6}
+header{padding:14px 22px 6px;display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:8px}
+h1{margin:0;font-size:42px;letter-spacing:3px;color:#ffd166;text-shadow:3px 3px #7b2d8b}
+.sub{font-style:italic;color:#e8c7ff}.stats{display:flex;gap:10px;flex-wrap:wrap}
+.pill{background:#2a2140;border:2px solid #ffd166;border-radius:999px;padding:7px 14px;font-size:18px}
+#hud{padding:6px 22px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:inherit;font-size:17px;padding:8px 16px;border-radius:999px;border:0;background:#ffd166;color:#241733;cursor:pointer;font-weight:bold}
+button.alt{background:#7b2d8b;color:#fff}select{font:inherit;padding:7px;border-radius:8px}
+#combo{height:12px;background:#33264d;border-radius:99px;overflow:hidden;flex:1;min-width:160px}
+#comboFill{height:100%;width:0;background:linear-gradient(90deg,#ff5d8f,#ffd166);transition:width .3s}
+#rooms{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:8px 18px}
+.room{position:relative;height:540px;border-radius:18px;overflow:hidden;border:4px solid #574b7a;cursor:crosshair}
+.room .tag{position:absolute;top:10px;left:12px;z-index:5;background:#000a;padding:4px 12px;border-radius:99px;font-size:18px}
+.wall{position:absolute;inset:0 0 110px}.floor{position:absolute;left:0;right:0;bottom:0;height:110px}
+.window{position:absolute;top:44px;left:38%;width:150px;height:170px;background:linear-gradient(#bfe8ff,#fff3b0);border:10px solid #6b4a2f;border-radius:8px}
+.rug{position:absolute;bottom:18px;left:24%;width:52%;height:64px;border-radius:50%;opacity:.85}
+.obj{position:absolute;font-size:52px;line-height:1;transform:translate(-50%,-50%);cursor:pointer;filter:drop-shadow(3px 4px 2px #0007);user-select:none;z-index:3}
+.obj:hover{scale:1.12}.obj.found::after{content:"";position:absolute;inset:-14px;border:5px solid #2ee66b;border-radius:50%;box-shadow:0 0 18px #2ee66b}
+.obj.hinted::after{content:"";position:absolute;inset:-16px;border:5px dashed #ffd166;border-radius:50%}
+.obj.recolor{filter:hue-rotate(150deg) saturate(2.4) drop-shadow(3px 4px 2px #0007)}
+.obj.mirror{transform:translate(-50%,-50%) scaleX(-1)}
+#msg{padding:4px 22px 14px;font-size:21px;min-height:34px;color:#ffe9a8}
+#overlay{position:fixed;inset:0;background:#100b1ee8;display:none;place-items:center;z-index:20}
+.card{background:#2a2140;border:3px solid #ffd166;border-radius:22px;padding:28px 36px;text-align:center;max-width:760px}
+.card h2{font-size:44px;margin:4px;color:#ffd166}.grid{display:grid;grid-template-columns:repeat(12,42px);gap:6px;justify-content:center}
+.slot{height:42px;border-radius:8px;background:#171321;display:grid;place-items:center;font-size:22px}.slot.on{background:#7b2d8b}
+@media(max-width:900px){#rooms{grid-template-columns:1fr}.room{height:420px}h1{font-size:30px}}
+</style></head><body>
+<header><div><h1>🏠 THE ROOM LIES</h1><div class="sub">Every difference you find, the room secretly changes another. 12 rooms · 60 anomalies · 5 lie types</div></div>
+<div class="stats"><span class="pill" id="roomName">Room 1/12</span><span class="pill" id="remain">🔎 Remaining: 5</span><span class="pill" id="found">✅ Found: 0/12</span><span class="pill" id="time">⏱ 0:00</span><span class="pill" id="score">⭐ 0</span></div></header>
+<div id="hud"><button id="next">Next Room ▶</button><button class="alt" id="hint">💡 Hint</button><button class="alt" id="codexBtn">📖 Anomaly Codex 0/60</button>
+<select id="diff"><option value="0">Cozy</option><option value="1" selected>Sneaky</option><option value="2">Haunted</option></select>
+<span>🔥 Combo</span><div id="combo"><div id="comboFill"></div></div><span id="comboTxt">x0</span></div>
+<div id="rooms"><div class="room" id="left"></div><div class="room" id="right"></div></div>
+<div id="msg">Click a difference in either picture. Catch 12 lies — but each catch spawns a new lie!</div>
+<div id="overlay"><div class="card" id="card"></div></div>
+<script>
+const ROOMS=[
+["Sunny Parlour","#f7d9a0","#b5651d",["🛋️","🪴","🖼️","🕰️","📚","☕","🐈","🧸","🪔","🎻","🧺","🪑"]],
+["Midnight Library","#3b2f5e","#241733",["📚","🕯️","🔮","🦉","📖","🗝️","⏳","🪑","🌙","✒️","🧭","🕸️"]],
+["Cat Café","#ffd6e0","#a85751",["🐈","☕","🍰","🪴","🧁","🐾","🫖","🍩","🎀","🪑","🌸","🐱"]],
+["Wizard Kitchen","#cdeac0","#4a6741",["🧪","🍄","🫙","🔥","🥄","🍯","🌿","🕯️","🍳","🧄","✨","🪄"]],
+["Pirate Cabin","#a8dadc","#5a3d2b",["⚓","🗺️","🦜","💎","🪙","🔭","🏴‍☠️","🍾","🧭","🕯️","🐚","⚔️"]],
+["Robot Nursery","#cfd8ff","#555b8a",["🤖","🧸","🚀","🪐","🎈","🧩","🎨","🛸","👾","🎮","🔋","🌈"]],
+["Vampire Ballroom","#5e1224","#2b0a14",["🦇","🕯️","🍷","🎻","🌹","🪞","👑","🎭","🕸️","💀","🖼️","🔥"]],
+["Undersea Salon","#90e0ef","#0077b6",["🐠","🐙","🦀","🐚","🪸","🦑","🐢","🌊","⚓","💎","🫧","🦈"]],
+["Haunted Greenhouse","#b7e4c7","#2d6a4f",["🌵","🌻","🍄","🦋","🐝","🌿","🪴","🌺","🐌","🍃","🌙","🦉"]],
+["Candy Workshop","#ffe5ec","#c9184a",["🍭","🍬","🧁","🍩","🍫","🍓","🎂","🍦","🍪","🍒","🧸","🎀"]],
+["Astronaut Lounge","#22223b","#4a4e69",["🚀","🪐","🌙","⭐","👨‍🚀","🛰️","🔭","☄️","🌍","🎧","🧑‍🚀","💫"]],
+["Dragon Treasury","#ffe8a3","#9c6644",["🐉","💎","👑","🪙","🏆","🔥","🗝️","💰","⚔️","🛡️","✨","🏰"]]];
+const LIES=["vanished","changed colour","moved","appeared from nowhere","mirrored"];
+const GOAL=12;let roomIdx=0,seed=1,objects=[],diffs=new Map(),foundIds=new Set(),found=0,spawned=0,combo=0,score=0,seconds=0,playing=true;
+let codex=new Set(JSON.parse(localStorage.getItem("roomlies")||"[]"));
+const $=id=>document.getElementById(id);
+function rnd(){seed=(seed*1103515245+12345)%2147483648;return seed/2147483648}
+function makeObjects(){objects=ROOMS[roomIdx][3].map((icon,i)=>({id:i,icon,
+ x:12+(i%4)*25+rnd()*7,y:26+Math.floor(i/4)*25+rnd()*6}));}
+function spawnLie(){const free=objects.filter(o=>!diffs.has(o.id)&&!foundIds.has(o.id));if(!free.length)return;
+ const o=free[Math.floor(rnd()*free.length)];diffs.set(o.id,Math.floor(rnd()*5));spawned++;}
+function startRoom(idx){roomIdx=((idx%12)+12)%12;seed=20261215+roomIdx*997+ +$("diff").value*131;
+ found=0;spawned=0;combo=0;seconds=0;playing=true;diffs.clear();foundIds.clear();makeObjects();
+ const initial=4+ +$("diff").value;for(let i=0;i<initial;i++)spawnLie();render();
+ $("msg").textContent="Room "+(roomIdx+1)+": "+ROOMS[roomIdx][0]+" — catch 12 lies. Each catch, the room lies again!";}
+function roomHTML(side){const r=ROOMS[roomIdx];
+ let h=`<span class="tag">${side==="L"?"ORIGINAL":"THE LIE →"}</span><div class="wall" style="background:${r[1]}"></div>
+ <div class="floor" style="background:${r[2]}"></div><div class="window"></div><div class="rug" style="background:${r[2]}"></div>`;
+ for(const o of objects){const lie=diffs.get(o.id);let x=o.x,y=o.y,cls="obj"+(foundIds.has(o.id)?" found":"");
+  if(side==="R"&&lie!==undefined){if(lie===0)continue;if(lie===1)cls+=" recolor";
+   if(lie===2){x+=7;y-=6}if(lie===4)cls+=" mirror";}
+  h+=`<span class="${cls}" data-id="${o.id}" style="left:${x}%;top:${y}%">${o.icon}</span>`;}
+ if(side==="R")for(const[id,lie]of diffs)if(lie===3){const o=objects[id];
+  h+=`<span class="obj" data-id="${id}" style="left:${o.x+11}%;top:${o.y+9}%">👀</span>`;}
+ return h;}
+function render(){$("left").innerHTML=roomHTML("L");$("right").innerHTML=roomHTML("R");
+ document.querySelectorAll(".obj").forEach(el=>el.onclick=()=>clickObj(+el.dataset.id));
+ $("roomName").textContent="🏠 Room "+(roomIdx+1)+"/12 · "+ROOMS[roomIdx][0];
+ $("remain").textContent="🔎 Remaining: "+diffs.size+" (lies to spawn: "+Math.max(0,GOAL-spawned)+")";
+ $("found").textContent="✅ Found: "+found+"/"+GOAL;
+ $("score").textContent="⭐ "+score;$("comboTxt").textContent="x"+combo;
+ $("comboFill").style.width=Math.min(100,combo*14)+"%";
+ $("codexBtn").textContent="📖 Anomaly Codex "+codex.size+"/60";}
+function clickObj(id){if(!playing)return;
+ if(diffs.has(id)){const lie=diffs.get(id);diffs.delete(id);foundIds.add(id);found++;combo++;
+  score+=100+combo*25;codex.add(roomIdx*5+lie);localStorage.setItem("roomlies",JSON.stringify([...codex]));
+  document.querySelectorAll(`[data-id="${id}"]`).forEach(e=>e.classList.add("found"));
+  if(found>=GOAL)return win();
+  if(spawned<GOAL){spawnLie();$("msg").textContent="✅ Caught it — it "+LIES[lie]+"! But the room just lied again somewhere… 🔥x"+combo;}
+  else $("msg").textContent="✅ Caught it — it "+LIES[lie]+"! No new lies left. Finish them!";
+  setTimeout(render,650);}
+ else{combo=0;score=Math.max(0,score-30);seconds+=5;
+  $("msg").textContent="❌ That one is honest. +5s penalty, combo lost.";render();}}
+function win(){playing=false;const acc=Math.max(40,100-Math.floor(seconds/3));
+ $("card").innerHTML=`<h2>🏆 Room Exposed!</h2><p style="font-size:22px">${ROOMS[roomIdx][0]} · Time ${fmt(seconds)} · Score ⭐${score}<br>
+ Accuracy ${acc}% · Codex ${codex.size}/60 anomalies collected</p>
+ <button onclick="hide();startRoom(roomIdx+1)">Next Room ▶</button>`;
+ $("overlay").style.display="grid";render();}
+function hide(){$("overlay").style.display="none"}
+function fmt(s){return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
+setInterval(()=>{if(playing){seconds++;$("time").textContent="⏱ "+fmt(seconds)}},1000);
+$("next").onclick=()=>startRoom(roomIdx+1);
+$("diff").onchange=()=>startRoom(roomIdx);
+$("hint").onclick=()=>{const id=[...diffs.keys()][0];if(id===undefined)return;score=Math.max(0,score-50);
+ document.querySelectorAll(`[data-id="${id}"]`).forEach(e=>e.classList.add("hinted"));
+ $("msg").textContent="💡 Hint: look near the dashed circle… (-50⭐)";};
+$("codexBtn").onclick=()=>{let cells="";for(let i=0;i<60;i++)
+  cells+=`<div class="slot ${codex.has(i)?"on":""}">${codex.has(i)?"👁️":"·"}</div>`;
+ $("card").innerHTML=`<h2>📖 Anomaly Codex</h2><p>12 rooms × 5 lie types = 60 anomalies. Collected ${codex.size}/60</p>
+ <div class="grid">${cells}</div><p>${LIES.join(" · ")}</p><button onclick="hide()">Back to the room</button>`;
+ $("overlay").style.display="grid";};
+document.addEventListener("keydown",e=>{if(e.key==="h")$("hint").click();if(e.key==="n")startRoom(roomIdx+1)});
+// Demo hook for screenshots: ?demo=found|codex|win pre-plays honest clicks.
+const demo=new URLSearchParams(location.search).get("demo");
+startRoom(0);
+if(demo==="found"||demo==="win"){const n=demo==="win"?12:3;
+ for(let i=0;i<n;i++){const id=[...diffs.keys()][0];if(id!==undefined)clickObj(id);}}
+if(demo==="codex")$("codexBtn").click();
+</script></body></html>
